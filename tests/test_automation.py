@@ -1,0 +1,272 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from openpyxl import load_workbook
+
+from planilhas_automatizadas.db import connect, init_db
+from planilhas_automatizadas.examples import copy_examples_to_input, generate_examples
+from planilhas_automatizadas.excel import ExcelExportError, export_excel
+from planilhas_automatizadas.extract import extract_pdf_file
+from planilhas_automatizadas.processing import correct_pending, process_input
+from planilhas_automatizadas.telegram import (
+    TelegramConfig,
+    configure,
+    handle_update,
+    load_config,
+    save_config,
+)
+
+
+class AutomationTest(unittest.TestCase):
+    def setUp(self) -> None:
+        test_temp = Path("tmp") / "tests"
+        test_temp.mkdir(parents=True, exist_ok=True)
+        self.temp = tempfile.TemporaryDirectory(dir=test_temp)
+        self.root = Path(self.temp.name)
+        self.input_dir = self.root / "entrada"
+        self.originals_dir = self.root / "originais"
+        self.db_path = self.root / "banco" / "teste.sqlite3"
+        self.xlsx_path = self.root / "saida" / "teste.xlsx"
+        self.input_dir.mkdir()
+        init_db(self.db_path)
+        generate_examples(self.input_dir, self.db_path)
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def test_extracts_both_supported_pdf_layouts(self) -> None:
+        layout_a = extract_pdf_file(self.input_dir / "01__comprovante.pdf")
+        layout_b = extract_pdf_file(self.input_dir / "02__comprovante.pdf")
+        self.assertEqual(layout_a["transacao"], "TX-A001")
+        self.assertEqual(layout_b["valor"], "R$ 245,90")
+
+    def test_processing_records_expected_results_and_money_in_cents(self) -> None:
+        summary = process_input(self.input_dir, self.originals_dir, self.db_path)
+        self.assertEqual(summary.launches_created, 4)
+        self.assertEqual(summary.pending_created, 5)
+        self.assertGreaterEqual(summary.repeated_documents, 1)
+        with connect(self.db_path) as connection:
+            cents = connection.execute(
+                "SELECT valor_centavos FROM lancamentos WHERE transacao_id = 'TX-B002'"
+            ).fetchone()[0]
+            reasons = " ".join(
+                row[0]
+                for row in connection.execute(
+                    "SELECT motivo FROM pendencias ORDER BY id"
+                )
+            )
+        self.assertEqual(cents, 24590)
+        self.assertIn("cliente desconhecido", reasons)
+        self.assertIn("valor ausente", reasons)
+        self.assertIn("informação conflitante", reasons)
+        self.assertIn("identificador de transação", reasons)
+        self.assertIn("OCR não implementado", reasons)
+
+    def test_second_run_does_not_duplicate_launches_or_pending_items(self) -> None:
+        process_input(self.input_dir, self.originals_dir, self.db_path)
+        second = process_input(self.input_dir, self.originals_dir, self.db_path)
+        with connect(self.db_path) as connection:
+            launches = connection.execute("SELECT COUNT(*) FROM lancamentos").fetchone()[0]
+            pending = connection.execute("SELECT COUNT(*) FROM pendencias").fetchone()[0]
+        self.assertEqual(second.launches_created, 0)
+        self.assertEqual((launches, pending), (4, 5))
+
+    def test_identical_file_with_another_name_is_recognized(self) -> None:
+        process_input(self.input_dir, self.originals_dir, self.db_path)
+        with connect(self.db_path) as connection:
+            count = connection.execute(
+                """
+                SELECT COUNT(*) FROM historico_processamento
+                WHERE evento = 'conteúdo repetido' AND detalhes = '10__copia_mesmo_conteudo.pdf'
+                """
+            ).fetchone()[0]
+        self.assertEqual(count, 1)
+
+    def test_equal_client_date_and_value_with_distinct_transactions_are_kept(self) -> None:
+        process_input(self.input_dir, self.originals_dir, self.db_path)
+        with connect(self.db_path) as connection:
+            count = connection.execute(
+                """
+                SELECT COUNT(*) FROM lancamentos
+                WHERE cliente_codigo = 'C003'
+                  AND data_pagamento = '2026-01-15'
+                  AND valor_centavos = 9990
+                """
+            ).fetchone()[0]
+        self.assertEqual(count, 2)
+
+    def test_pending_can_be_corrected_and_reprocessed(self) -> None:
+        process_input(self.input_dir, self.originals_dir, self.db_path)
+        with connect(self.db_path) as connection:
+            pending_id = connection.execute(
+                "SELECT id FROM pendencias WHERE motivo LIKE '%cliente desconhecido%'"
+            ).fetchone()[0]
+        success, message = correct_pending(
+            pending_id, {"cliente": "C003"}, self.db_path
+        )
+        self.assertTrue(success, message)
+        with connect(self.db_path) as connection:
+            status = connection.execute(
+                "SELECT situacao FROM pendencias WHERE id = ?", (pending_id,)
+            ).fetchone()[0]
+            launches = connection.execute("SELECT COUNT(*) FROM lancamentos").fetchone()[0]
+        self.assertEqual(status, "resolvida")
+        self.assertEqual(launches, 5)
+
+    def test_export_failure_preserves_existing_file(self) -> None:
+        self.xlsx_path.parent.mkdir()
+        self.xlsx_path.write_bytes(b"arquivo anterior")
+        with patch(
+            "planilhas_automatizadas.excel.Workbook.save",
+            side_effect=PermissionError("arquivo aberto"),
+        ):
+            with self.assertRaisesRegex(ExcelExportError, "Feche o arquivo"):
+                export_excel(self.db_path, self.xlsx_path)
+        self.assertEqual(self.xlsx_path.read_bytes(), b"arquivo anterior")
+
+    def test_excel_matches_database(self) -> None:
+        process_input(self.input_dir, self.originals_dir, self.db_path)
+        export_excel(self.db_path, self.xlsx_path)
+        workbook = load_workbook(self.xlsx_path, data_only=False)
+        self.assertEqual(workbook.sheetnames, ["Clientes", "Lançamentos", "Pendências"])
+        with connect(self.db_path) as connection:
+            counts = {
+                "Clientes": connection.execute("SELECT COUNT(*) FROM clientes").fetchone()[0],
+                "Lançamentos": connection.execute("SELECT COUNT(*) FROM lancamentos").fetchone()[0],
+                "Pendências": connection.execute("SELECT COUNT(*) FROM pendencias").fetchone()[0],
+            }
+        for sheet, count in counts.items():
+            self.assertEqual(workbook[sheet].max_row - 1, count)
+        self.assertEqual(workbook["Lançamentos"]["F2"].data_type, "n")
+
+    def test_examples_are_copied_without_overwriting_runtime_input(self) -> None:
+        destination = self.root / "entrada-real"
+        copied, skipped = copy_examples_to_input(self.input_dir, destination)
+        self.assertEqual((copied, skipped), (18, 0))
+        protected = destination / "01__mensagem.txt"
+        protected.write_text("não sobrescrever", encoding="utf-8")
+        copied, skipped = copy_examples_to_input(self.input_dir, destination)
+        self.assertEqual((copied, skipped), (0, 18))
+        self.assertEqual(protected.read_text(encoding="utf-8"), "não sobrescrever")
+
+    def test_telegram_pdf_reuses_existing_processing_and_is_idempotent(self) -> None:
+        telegram_input = self.root / "telegram-entrada"
+        telegram_originals = self.root / "telegram-originais"
+        telegram_xlsx = self.root / "telegram-saida.xlsx"
+        sent_messages: list[str] = []
+        telegram_input.mkdir()
+        (telegram_input / "manual__mensagem.txt").write_text(
+            "Cliente: DESCONHECIDO\n", encoding="utf-8"
+        )
+
+        def fake_api(_token, method, params=None, **_kwargs):
+            if method == "getFile":
+                return {"file_path": "documents/comprovante.pdf"}
+            if method == "sendMessage":
+                sent_messages.append(params["text"])
+                return {"message_id": 1}
+            raise AssertionError(method)
+
+        def fake_download(_token, _file_path, destination):
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(
+                (self.input_dir / "01__comprovante.pdf").read_bytes()
+            )
+
+        config = TelegramConfig("segredo", 999, -100123, "Comprovantes")
+        update = {
+            "update_id": 500,
+            "message": {
+                "message_id": 42,
+                "chat": {"id": -100123, "type": "supergroup"},
+                "caption": (
+                    "Cliente: C001\nPedido: PED-1001\nData do pagamento: 10/01/2026\n"
+                    "Valor: R$ 150,00\nForma de pagamento: PIX\nID da transação: TX-A001"
+                ),
+                "document": {
+                    "file_id": "arquivo-1",
+                    "file_unique_id": "unico-1",
+                    "file_name": "comprovante.pdf",
+                    "mime_type": "application/pdf",
+                    "file_size": 2048,
+                },
+            },
+        }
+        result = handle_update(
+            config,
+            update,
+            telegram_input,
+            telegram_originals,
+            self.db_path,
+            telegram_xlsx,
+            fake_api,
+            fake_download,
+        )
+        repeated = handle_update(
+            config,
+            update,
+            telegram_input,
+            telegram_originals,
+            self.db_path,
+            telegram_xlsx,
+            fake_api,
+            fake_download,
+        )
+        with connect(self.db_path) as connection:
+            launches = connection.execute("SELECT COUNT(*) FROM lancamentos").fetchone()[0]
+            pending = connection.execute("SELECT COUNT(*) FROM pendencias").fetchone()[0]
+            status = connection.execute(
+                "SELECT status FROM telegram_updates WHERE bot_id = 999 AND update_id = 500"
+            ).fetchone()[0]
+        self.assertEqual(
+            (result, repeated, launches, pending, status),
+            ("lançamento", "já processado", 1, 0, "lançamento"),
+        )
+        self.assertIn("aguardando conferência", sent_messages[0])
+
+    def test_telegram_configuration_round_trip(self) -> None:
+        path = self.root / "config.local.toml"
+        expected = TelegramConfig("token-secreto", 10, -20, "Grupo privado")
+        save_config(expected, path)
+        self.assertEqual(load_config(path), expected)
+
+    def test_telegram_configuration_requires_group_administrator(self) -> None:
+        path = self.root / "config.local.toml"
+
+        def fake_api(_token, method, _params=None, **_kwargs):
+            responses = {
+                "getMe": {"id": 77, "username": "planilhas_bot"},
+                "getUpdates": [
+                    {
+                        "update_id": 1,
+                        "message": {
+                            "text": "/vincular",
+                            "chat": {
+                                "id": -88,
+                                "type": "supergroup",
+                                "title": "Comprovantes",
+                            },
+                            "from": {"id": 99},
+                        },
+                    }
+                ],
+                "getChatMember": {"status": "administrator"},
+                "sendMessage": {"message_id": 2},
+            }
+            return responses[method]
+
+        with patch(
+            "planilhas_automatizadas.telegram.getpass.getpass",
+            return_value="token",
+        ), patch("planilhas_automatizadas.telegram.api_call", side_effect=fake_api):
+            configured = configure(path)
+        self.assertEqual(configured, TelegramConfig("token", 77, -88, "Comprovantes"))
+        self.assertEqual(load_config(path), configured)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,5 @@
+Cliente: C001
+Pedido: PED-1004
+Data do pagamento: 12/01/2026
+Forma de pagamento: PIX
+ID da transação: TX-M004

@@ -1,0 +1,7 @@
+[telegram]
+# O comando `python -m planilhas_automatizadas configurar-telegram`
+# cria config.local.toml automaticamente. Nunca coloque um token real aqui.
+bot_token = "COLE_O_TOKEN_DO_BOTFATHER"
+bot_id = 0
+chat_id = 0
+chat_title = "Grupo privado de comprovantes"

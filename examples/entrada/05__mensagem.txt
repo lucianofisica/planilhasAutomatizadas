@@ -1,0 +1,6 @@
+Cliente: C001
+Pedido: PED-1005
+Data do pagamento: 13/01/2026
+Valor: R$ 80,00
+Forma de pagamento: PIX
+ID da transação: TX-C005

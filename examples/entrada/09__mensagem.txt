@@ -1,0 +1,6 @@
+Cliente: C003
+Pedido: PED-1009
+Data do pagamento: 15/01/2026
+Valor: R$ 99,90
+Forma de pagamento: PIX
+ID da transação: TX-C102

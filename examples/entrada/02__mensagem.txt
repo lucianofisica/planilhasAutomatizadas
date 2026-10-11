@@ -1,0 +1,6 @@
+Cliente: C002
+Pedido: PED-1002
+Data do pagamento: 11/01/2026
+Valor: R$ 245,90
+Forma de pagamento: Cartão
+ID da transação: TX-B002

@@ -4,6 +4,12 @@ As mudanças relevantes deste projeto serão registradas aqui. O formato segue a
 
 ## [Não publicado]
 
+### Alterado
+
+- O bot preserva o nome original do PDF e o inclui nas respostas.
+- Respostas de pendência mostram um motivo resumido.
+- A mensagem de vinculação informa corretamente que a legenda é opcional.
+
 ## [0.1.0] — 2026-10-11
 
 ### Adicionado

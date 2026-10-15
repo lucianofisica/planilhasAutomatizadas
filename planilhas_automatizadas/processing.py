@@ -39,6 +39,11 @@ def group_name(path: Path) -> str:
     return path.name.split("__", 1)[0]
 
 
+def original_name(path: Path) -> str:
+    prefix, separator, name = path.name.partition("__")
+    return name if separator and prefix.startswith("tg-") else path.name
+
+
 def preserve_original(source: Path, originals_dir: Path, digest: str) -> Path:
     originals_dir.mkdir(parents=True, exist_ok=True)
     destination = originals_dir / source.name
@@ -87,7 +92,7 @@ def _register_document(
                 (documento_id, evento, detalhes, criado_em)
             VALUES (?, 'conteúdo repetido', ?, ?)
             """,
-            (existing["id"], path.name, now_iso()),
+            (existing["id"], original_name(path), now_iso()),
         )
         return existing["id"], False
     cursor = connection.execute(
@@ -97,7 +102,7 @@ def _register_document(
         VALUES (?, ?, ?, ?, ?, ?, 'recebido')
         """,
         (
-            path.name,
+            original_name(path),
             str(preserved),
             digest,
             "pdf" if path.suffix.lower() == ".pdf" else "texto",
@@ -288,14 +293,14 @@ def process_input(
                             else extract_text_file(path)
                         )
                     except (ExtractionError, OSError, ValueError) as error:
-                        reasons.append(f"{path.name}: {error}")
+                        reasons.append(f"{original_name(path)}: {error}")
 
                 merged, conflicts = merge_extracted(parts)
                 reasons.extend(conflicts)
                 validated, validation_errors = validate_data(connection, merged)
                 reasons.extend(validation_errors)
 
-                origin = ", ".join(path.name for path in group_files)
+                origin = ", ".join(original_name(path) for path in group_files)
                 primary_id = next(
                     (
                         item[2]

@@ -219,14 +219,69 @@ class AutomationTest(unittest.TestCase):
         with connect(self.db_path) as connection:
             launches = connection.execute("SELECT COUNT(*) FROM lancamentos").fetchone()[0]
             pending = connection.execute("SELECT COUNT(*) FROM pendencias").fetchone()[0]
+            original_name = connection.execute(
+                "SELECT nome_original FROM documentos WHERE tipo = 'pdf'"
+            ).fetchone()[0]
             status = connection.execute(
                 "SELECT status FROM telegram_updates WHERE bot_id = 999 AND update_id = 500"
             ).fetchone()[0]
         self.assertEqual(
-            (result, repeated, launches, pending, status),
-            ("lançamento", "já processado", 1, 0, "lançamento"),
+            (result, repeated, launches, pending, original_name, status),
+            ("lançamento", "já processado", 1, 0, "comprovante.pdf", "lançamento"),
         )
-        self.assertIn("aguardando conferência", sent_messages[0])
+        self.assertEqual(
+            sent_messages[0],
+            "comprovante.pdf: registrado e aguardando conferência.",
+        )
+
+    def test_telegram_pending_response_has_original_name_and_reason(self) -> None:
+        telegram_input = self.root / "telegram-pending-entrada"
+        telegram_originals = self.root / "telegram-pending-originais"
+        sent_messages: list[str] = []
+
+        def fake_api(_token, method, params=None, **_kwargs):
+            if method == "getFile":
+                return {"file_path": "documents/pendente.pdf"}
+            if method == "sendMessage":
+                sent_messages.append(params["text"])
+                return {"message_id": 1}
+            raise AssertionError(method)
+
+        def fake_download(_token, _file_path, destination):
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(
+                (self.input_dir / "03__comprovante.pdf").read_bytes()
+            )
+
+        update = {
+            "update_id": 501,
+            "message": {
+                "message_id": 43,
+                "chat": {"id": -100123, "type": "supergroup"},
+                "document": {
+                    "file_id": "arquivo-2",
+                    "file_unique_id": "unico-2",
+                    "file_name": "cliente 03.pdf",
+                    "mime_type": "application/pdf",
+                    "file_size": 2048,
+                },
+            },
+        }
+        result = handle_update(
+            TelegramConfig("segredo", 999, -100123, "Comprovantes"),
+            update,
+            telegram_input,
+            telegram_originals,
+            self.db_path,
+            self.root / "telegram-pending.xlsx",
+            fake_api,
+            fake_download,
+        )
+        self.assertEqual(result, "pendência")
+        self.assertEqual(
+            sent_messages[0],
+            "cliente 03.pdf: pendência — cliente desconhecido ou ambíguo.",
+        )
 
     def test_telegram_configuration_round_trip(self) -> None:
         path = self.root / "config.local.toml"

@@ -3,6 +3,7 @@ from __future__ import annotations
 import getpass
 import json
 import os
+import re
 import shutil
 import time
 import tomllib
@@ -20,6 +21,7 @@ from .processing import now_iso, process_input
 
 
 MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
+INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 class TelegramError(RuntimeError):
@@ -32,6 +34,12 @@ class TelegramConfig:
     bot_id: int
     chat_id: int
     chat_title: str = ""
+
+
+def safe_pdf_name(value: str) -> str:
+    name = INVALID_FILENAME_CHARS.sub("_", Path(value).name).strip(" .")
+    stem = Path(name).stem[:160].strip(" .") or "comprovante"
+    return f"{stem}.pdf"
 
 
 def save_config(config: TelegramConfig, path: Path = CONFIG_PATH) -> None:
@@ -182,6 +190,22 @@ def _last_update_id(config: TelegramConfig, db_path: Path) -> int | None:
     return int(row[0]) if row and row[0] is not None else None
 
 
+def _pending_reason(group: str, filename: str, db_path: Path) -> str:
+    with connect(db_path) as connection:
+        row = connection.execute(
+            """
+            SELECT motivo FROM pendencias
+            WHERE grupo = ? AND situacao = 'aberta'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (group,),
+        ).fetchone()
+    reason = row["motivo"].split(";", 1)[0].strip() if row else "revisão necessária"
+    if reason.startswith(f"{filename}:"):
+        reason = reason.split(":", 1)[1].strip()
+    return reason.rstrip(".")
+
+
 def handle_update(
     config: TelegramConfig,
     update: dict[str, object],
@@ -216,10 +240,11 @@ def handle_update(
             config, update_id, chat_id, message_id, None, "ignorado", "sem PDF", db_path
         )
         return "ignorado"
-    filename = str(document.get("file_name", ""))
+    raw_filename = str(document.get("file_name", ""))
+    filename = safe_pdf_name(raw_filename)
     mime_type = str(document.get("mime_type", ""))
     file_unique_id = str(document.get("file_unique_id", "")) or None
-    if not filename.lower().endswith(".pdf") and mime_type != "application/pdf":
+    if not raw_filename.lower().endswith(".pdf") and mime_type != "application/pdf":
         _record_update(
             config,
             update_id,
@@ -233,7 +258,7 @@ def handle_update(
         api_call_fn(
             config.bot_token,
             "sendMessage",
-            {"chat_id": chat_id, "text": "Envie o comprovante como documento PDF."},
+            {"chat_id": chat_id, "text": f"{filename}: envie como documento PDF."},
         )
         return "ignorado"
     if int(document.get("file_size", 0)) > MAX_DOWNLOAD_BYTES:
@@ -250,7 +275,7 @@ def handle_update(
         api_call_fn(
             config.bot_token,
             "sendMessage",
-            {"chat_id": chat_id, "text": "O PDF ultrapassa o limite de 20 MB."},
+            {"chat_id": chat_id, "text": f"{filename}: PDF maior que 20 MB."},
         )
         return "ignorado"
     if file_unique_id and _file_seen(config, file_unique_id, db_path):
@@ -267,12 +292,12 @@ def handle_update(
         api_call_fn(
             config.bot_token,
             "sendMessage",
-            {"chat_id": chat_id, "text": "Esse comprovante já foi recebido."},
+            {"chat_id": chat_id, "text": f"{filename}: comprovante já recebido."},
         )
         return "repetido"
 
     group = f"tg-{str(chat_id).replace('-', 'n')}-{message_id}"
-    pdf_path = input_dir / f"{group}__comprovante.pdf"
+    pdf_path = input_dir / f"{group}__{filename}"
     caption_path = input_dir / f"{group}__mensagem.txt"
     file_info = api_call_fn(
         config.bot_token, "getFile", {"file_id": document["file_id"]}
@@ -290,13 +315,13 @@ def handle_update(
         export_warning = f" {error}"
     if summary.launches_created:
         status = "lançamento"
-        response = "Comprovante registrado e aguardando conferência."
+        response = f"{filename}: registrado e aguardando conferência."
     elif summary.pending_created:
         status = "pendência"
-        response = "Comprovante recebido, mas há uma pendência para revisar."
+        response = f"{filename}: pendência — {_pending_reason(group, filename, db_path)}."
     else:
         status = "repetido"
-        response = "Esse comprovante já havia sido processado."
+        response = f"{filename}: comprovante já processado."
     _record_update(
         config,
         update_id,
@@ -398,7 +423,10 @@ def configure(path: Path = CONFIG_PATH) -> TelegramConfig:
             api_call(
                 token,
                 "sendMessage",
-                {"chat_id": chat["id"], "text": "Grupo vinculado. Envie um PDF com os dados na legenda."},
+                {
+                    "chat_id": chat["id"],
+                    "text": "Grupo vinculado. Envie um PDF; a legenda é opcional.",
+                },
             )
             print(f"Grupo vinculado: {config.chat_title or config.chat_id}")
             return config

@@ -20,6 +20,16 @@ from .processing import correct_pending, discard_pending, list_pending, process_
 from .telegram import TelegramError, configure, load_config, run
 
 
+def export_after_change() -> bool:
+    try:
+        path = export_excel(DB_PATH, XLSX_PATH)
+    except ExcelExportError as error:
+        print(f"Alteração preservada no banco. {error}")
+        return False
+    print(f"Planilha atualizada em: {path}")
+    return True
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="planilhas-automatizadas",
@@ -115,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             print(error)
             return 1
         print(f"Cliente {args.codigo.strip().upper()} {result}.")
+        return 0 if export_after_change() else 1
     elif args.command == "importar-clientes":
         try:
             results = import_clients(args.arquivo, DB_PATH)
@@ -126,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
             f"atualizados: {results['atualizado']}; "
             f"inalterados: {results['inalterado']}."
         )
+        return 0 if export_after_change() else 1
     elif args.command == "corrigir-pendencia":
         corrections = {
             field: getattr(args, field)
@@ -133,11 +145,14 @@ def main(argv: list[str] | None = None) -> int:
         }
         success, message = correct_pending(args.id, corrections, DB_PATH)
         print(message)
-        return 0 if success else 1
+        exported = export_after_change()
+        return 0 if success and exported else 1
     elif args.command == "descartar-pendencia":
         success, message = discard_pending(args.id, args.motivo, DB_PATH)
         print(message)
-        return 0 if success else 1
+        if not success:
+            return 1
+        return 0 if export_after_change() else 1
     elif args.command == "demo":
         init_db(DB_PATH)
         created, skipped = generate_examples(EXAMPLES_DIR, DB_PATH)

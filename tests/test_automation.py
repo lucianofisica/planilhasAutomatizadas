@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 from openpyxl import load_workbook
 
 from planilhas_automatizadas.clients import import_clients, list_clients, save_client
+from planilhas_automatizadas.cli import main
 from planilhas_automatizadas.db import connect, init_db
 from planilhas_automatizadas.examples import copy_examples_to_input, generate_examples
 from planilhas_automatizadas.excel import ExcelExportError, export_excel
@@ -65,6 +68,42 @@ class AutomationTest(unittest.TestCase):
         self.assertEqual(second, {"cadastrado": 0, "atualizado": 0, "inalterado": 2})
         self.assertEqual(clients["C004"], "Diego A. Alves")
         self.assertEqual(clients["C005"], "Elisa Ramos")
+
+    def test_cli_updates_excel_after_saving_client(self) -> None:
+        output = StringIO()
+        with patch("planilhas_automatizadas.cli.DB_PATH", self.db_path), patch(
+            "planilhas_automatizadas.cli.XLSX_PATH", self.xlsx_path
+        ), patch("planilhas_automatizadas.cli.ensure_directories"), redirect_stdout(output):
+            result = main(["salvar-cliente", "C004", "Diego Alves"])
+        workbook = load_workbook(self.xlsx_path, data_only=True)
+        clients = list(workbook["Clientes"].values)
+        self.assertEqual(result, 0)
+        self.assertIn(("C004", "Diego Alves"), clients)
+        self.assertIn("Planilha atualizada", output.getvalue())
+
+    def test_cli_preserves_correction_when_excel_is_locked(self) -> None:
+        process_input(self.input_dir, self.originals_dir, self.db_path)
+        with connect(self.db_path) as connection:
+            pending_id = connection.execute(
+                "SELECT id FROM pendencias WHERE motivo LIKE '%cliente desconhecido%'"
+            ).fetchone()[0]
+        output = StringIO()
+        with patch("planilhas_automatizadas.cli.DB_PATH", self.db_path), patch(
+            "planilhas_automatizadas.cli.XLSX_PATH", self.xlsx_path
+        ), patch("planilhas_automatizadas.cli.ensure_directories"), patch(
+            "planilhas_automatizadas.excel.Workbook.save",
+            side_effect=PermissionError("arquivo aberto"),
+        ), redirect_stdout(output):
+            result = main(
+                ["corrigir-pendencia", str(pending_id), "--cliente", "C003"]
+            )
+        with connect(self.db_path) as connection:
+            status = connection.execute(
+                "SELECT situacao FROM pendencias WHERE id = ?", (pending_id,)
+            ).fetchone()[0]
+        self.assertEqual(result, 1)
+        self.assertEqual(status, "resolvida")
+        self.assertIn("preservada no banco", output.getvalue())
 
     def test_client_import_rolls_back_on_invalid_row(self) -> None:
         csv_path = self.root / "clientes-invalidos.csv"

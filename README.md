@@ -110,9 +110,11 @@ python -m planilhas_automatizadas corrigir-pendencia 2 --valor "120,00"
 python -m planilhas_automatizadas descartar-pendencia 3 --motivo "documento fora do fluxo"
 ```
 
-Campos aceitos: `--cliente`, `--pedido`, `--data`, `--valor`, `--forma` e `--transacao`. O descarte encerra a pendência sem criar lançamento e preserva o arquivo original. Execute `exportar` depois da alteração.
+Campos aceitos: `--cliente`, `--pedido`, `--data`, `--valor`, `--forma` e `--transacao`. O descarte encerra a pendência sem criar lançamento e preserva o arquivo original. Correções, descartes e alterações de clientes atualizam o Excel automaticamente.
 
 O CSV de clientes deve conter as colunas `codigo,nome`. A importação cadastra e atualiza clientes, mas nunca exclui os que já existem.
+
+Se a planilha estiver aberta, a alteração continuará salva no SQLite e o comando pedirá que o arquivo seja fechado para uma nova exportação.
 
 ## Formatos reconhecidos
 

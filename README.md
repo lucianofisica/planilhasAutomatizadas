@@ -94,6 +94,7 @@ python -m planilhas_automatizadas processar
 python -m planilhas_automatizadas exportar
 python -m planilhas_automatizadas pendencias
 python -m planilhas_automatizadas clientes
+python -m planilhas_automatizadas status
 python -m planilhas_automatizadas salvar-cliente C004 "Nome do cliente"
 python -m planilhas_automatizadas importar-clientes caminho\clientes.csv
 python -m planilhas_automatizadas configurar-telegram
@@ -115,6 +116,8 @@ Campos aceitos: `--cliente`, `--pedido`, `--data`, `--valor`, `--forma` e `--tra
 O CSV de clientes deve conter as colunas `codigo,nome`. A importação cadastra e atualiza clientes, mas nunca exclui os que já existem.
 
 Se a planilha estiver aberta, a alteração continuará salva no SQLite e o comando pedirá que o arquivo seja fechado para uma nova exportação.
+
+O comando `status` mostra contagens, caminhos e o grupo configurado sem revelar o token do bot.
 
 ## Formatos reconhecidos
 

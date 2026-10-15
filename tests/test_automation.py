@@ -81,6 +81,23 @@ class AutomationTest(unittest.TestCase):
         self.assertIn(("C004", "Diego Alves"), clients)
         self.assertIn("Planilha atualizada", output.getvalue())
 
+    def test_status_reports_installation_without_exposing_token(self) -> None:
+        config_path = self.root / "config.local.toml"
+        save_config(TelegramConfig("token-supersecreto", 10, -20, "Grupo Teste"), config_path)
+        output = StringIO()
+        with patch("planilhas_automatizadas.cli.DB_PATH", self.db_path), patch(
+            "planilhas_automatizadas.cli.XLSX_PATH", self.xlsx_path
+        ), patch(
+            "planilhas_automatizadas.cli.CONFIG_PATH", config_path
+        ), patch("planilhas_automatizadas.cli.ensure_directories"), redirect_stdout(output):
+            result = main(["status"])
+        text = output.getvalue()
+        self.assertEqual(result, 0)
+        self.assertIn("Clientes: 3", text)
+        self.assertIn("Telegram: configurado", text)
+        self.assertIn("Grupo: Grupo Teste", text)
+        self.assertNotIn("token-supersecreto", text)
+
     def test_cli_preserves_correction_when_excel_is_locked(self) -> None:
         process_input(self.input_dir, self.originals_dir, self.db_path)
         with connect(self.db_path) as connection:

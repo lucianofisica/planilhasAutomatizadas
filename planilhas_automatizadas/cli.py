@@ -5,11 +5,12 @@ import json
 from pathlib import Path
 
 from .clients import import_clients, list_clients, save_client
-from .db import init_db
+from .db import connect, init_db
 from .examples import copy_examples_to_input, generate_examples
 from .excel import ExcelExportError, export_excel
 from .paths import (
     DB_PATH,
+    CONFIG_PATH,
     EXAMPLES_DIR,
     INPUT_DIR,
     ORIGINALS_DIR,
@@ -30,6 +31,35 @@ def export_after_change() -> bool:
     return True
 
 
+def show_status() -> None:
+    init_db(DB_PATH)
+    with connect(DB_PATH) as connection:
+        clients = connection.execute("SELECT COUNT(*) FROM clientes").fetchone()[0]
+        launches = connection.execute("SELECT COUNT(*) FROM lancamentos").fetchone()[0]
+        open_pending = connection.execute(
+            "SELECT COUNT(*) FROM pendencias WHERE situacao = 'aberta'"
+        ).fetchone()[0]
+        discarded = connection.execute(
+            "SELECT COUNT(*) FROM pendencias WHERE situacao = 'descartada'"
+        ).fetchone()[0]
+    print(f"Clientes: {clients}")
+    print(f"Lançamentos: {launches}")
+    print(f"Pendências abertas: {open_pending}")
+    print(f"Pendências descartadas: {discarded}")
+    if CONFIG_PATH.exists():
+        try:
+            config = load_config(CONFIG_PATH)
+        except TelegramError:
+            print("Telegram: configuração inválida")
+        else:
+            print("Telegram: configurado")
+            print(f"Grupo: {config.chat_title or config.chat_id}")
+    else:
+        print("Telegram: não configurado")
+    print(f"Banco: {DB_PATH}")
+    print(f"Planilha: {XLSX_PATH} ({'criada' if XLSX_PATH.exists() else 'não criada'})")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="planilhas-automatizadas",
@@ -42,6 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("exportar", help="Exporta o banco para Excel.")
     commands.add_parser("pendencias", help="Lista pendências abertas.")
     commands.add_parser("clientes", help="Lista clientes cadastrados.")
+    commands.add_parser("status", help="Mostra o estado da instalação sem exibir segredos.")
     commands.add_parser("demo", help="Executa geração, processamento e exportação.")
     commands.add_parser(
         "configurar-telegram", help="Vincula um bot e um grupo do Telegram."
@@ -118,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
             print("Nenhum cliente cadastrado.")
         for row in rows:
             print(f"{row['codigo']} | {row['nome']}")
+    elif args.command == "status":
+        show_status()
     elif args.command == "salvar-cliente":
         try:
             result = save_client(args.codigo, args.nome, DB_PATH)

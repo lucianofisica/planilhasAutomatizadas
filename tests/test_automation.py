@@ -11,7 +11,12 @@ from planilhas_automatizadas.db import connect, init_db
 from planilhas_automatizadas.examples import copy_examples_to_input, generate_examples
 from planilhas_automatizadas.excel import ExcelExportError, export_excel
 from planilhas_automatizadas.extract import extract_pdf_file
-from planilhas_automatizadas.processing import correct_pending, process_input
+from planilhas_automatizadas.processing import (
+    correct_pending,
+    discard_pending,
+    list_pending,
+    process_input,
+)
 from planilhas_automatizadas.telegram import (
     TelegramConfig,
     configure,
@@ -116,6 +121,53 @@ class AutomationTest(unittest.TestCase):
             launches = connection.execute("SELECT COUNT(*) FROM lancamentos").fetchone()[0]
         self.assertEqual(status, "resolvida")
         self.assertEqual(launches, 5)
+
+    def test_pending_can_be_discarded_without_deleting_original(self) -> None:
+        process_input(self.input_dir, self.originals_dir, self.db_path)
+        with connect(self.db_path) as connection:
+            row = connection.execute(
+                """
+                SELECT p.id, p.documento_id, d.caminho_original
+                FROM pendencias p
+                JOIN documentos d ON d.id = p.documento_id
+                WHERE p.motivo LIKE '%cliente desconhecido%'
+                """
+            ).fetchone()
+            launches_before = connection.execute(
+                "SELECT COUNT(*) FROM lancamentos"
+            ).fetchone()[0]
+
+        success, message = discard_pending(
+            row["id"], "documento fora do fluxo", self.db_path
+        )
+        repeated, _ = discard_pending(row["id"], None, self.db_path)
+
+        with connect(self.db_path) as connection:
+            pending_status = connection.execute(
+                "SELECT situacao FROM pendencias WHERE id = ?", (row["id"],)
+            ).fetchone()[0]
+            document_status = connection.execute(
+                "SELECT status FROM documentos WHERE id = ?", (row["documento_id"],)
+            ).fetchone()[0]
+            history = connection.execute(
+                """
+                SELECT detalhes FROM historico_processamento
+                WHERE documento_id = ? AND evento = 'pendência descartada'
+                """,
+                (row["documento_id"],),
+            ).fetchone()[0]
+            launches_after = connection.execute(
+                "SELECT COUNT(*) FROM lancamentos"
+            ).fetchone()[0]
+
+        self.assertTrue(success, message)
+        self.assertFalse(repeated)
+        self.assertEqual(pending_status, "descartada")
+        self.assertEqual(document_status, "pendência descartada")
+        self.assertEqual(history, "documento fora do fluxo")
+        self.assertEqual(launches_after, launches_before)
+        self.assertTrue(Path(row["caminho_original"]).exists())
+        self.assertNotIn(row["id"], [item["id"] for item in list_pending(self.db_path)])
 
     def test_export_failure_preserves_existing_file(self) -> None:
         self.xlsx_path.parent.mkdir()

@@ -342,6 +342,46 @@ def list_pending(db_path: Path = DB_PATH) -> list[sqlite3.Row]:
         ).fetchall()
 
 
+def discard_pending(
+    pending_id: int,
+    reason: str | None = None,
+    db_path: Path = DB_PATH,
+) -> tuple[bool, str]:
+    init_db(db_path)
+    reason = (reason or "descartada pelo operador").strip()
+    if not reason:
+        return False, "Informe um motivo para o descarte."
+    with connect(db_path) as connection:
+        row = connection.execute(
+            "SELECT * FROM pendencias WHERE id = ? AND situacao = 'aberta'",
+            (pending_id,),
+        ).fetchone()
+        if row is None:
+            return False, "Pendência aberta não encontrada."
+        timestamp = now_iso()
+        connection.execute(
+            """
+            UPDATE pendencias
+            SET situacao = 'descartada', atualizada_em = ?
+            WHERE id = ?
+            """,
+            (timestamp, pending_id),
+        )
+        connection.execute(
+            "UPDATE documentos SET status = 'pendência descartada' WHERE id = ?",
+            (row["documento_id"],),
+        )
+        connection.execute(
+            """
+            INSERT INTO historico_processamento
+                (documento_id, evento, detalhes, criado_em)
+            VALUES (?, 'pendência descartada', ?, ?)
+            """,
+            (row["documento_id"], reason, timestamp),
+        )
+    return True, "Pendência descartada; o arquivo original foi preservado."
+
+
 def correct_pending(
     pending_id: int,
     corrections: dict[str, str | None],

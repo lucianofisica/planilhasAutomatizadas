@@ -14,7 +14,7 @@ from .paths import (
     XLSX_PATH,
     ensure_directories,
 )
-from .processing import correct_pending, list_pending, process_input
+from .processing import correct_pending, discard_pending, list_pending, process_input
 from .telegram import TelegramError, configure, load_config, run
 
 
@@ -51,6 +51,11 @@ def build_parser() -> argparse.ArgumentParser:
     correction.add_argument("--valor")
     correction.add_argument("--forma")
     correction.add_argument("--transacao")
+    discard = commands.add_parser(
+        "descartar-pendencia", help="Descarta uma pendência sem criar lançamento."
+    )
+    discard.add_argument("id", type=int, help="ID mostrado pelo comando pendencias.")
+    discard.add_argument("--motivo", help="Motivo registrado no histórico.")
     return parser
 
 
@@ -91,6 +96,10 @@ def main(argv: list[str] | None = None) -> int:
             for field in ("cliente", "pedido", "data", "valor", "forma", "transacao")
         }
         success, message = correct_pending(args.id, corrections, DB_PATH)
+        print(message)
+        return 0 if success else 1
+    elif args.command == "descartar-pendencia":
+        success, message = discard_pending(args.id, args.motivo, DB_PATH)
         print(message)
         return 0 if success else 1
     elif args.command == "demo":

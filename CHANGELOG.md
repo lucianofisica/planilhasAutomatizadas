@@ -10,6 +10,10 @@ As mudanças relevantes deste projeto serão registradas aqui. O formato segue a
 - Respostas de pendência mostram um motivo resumido.
 - A mensagem de vinculação informa corretamente que a legenda é opcional.
 
+### Adicionado
+
+- Comando `descartar-pendencia` encerra casos fora do fluxo sem criar lançamento ou apagar o original.
+
 ## [0.1.0] — 2026-10-11
 
 ### Adicionado

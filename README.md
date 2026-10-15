@@ -104,9 +104,10 @@ Para corrigir uma pendência:
 python -m planilhas_automatizadas pendencias
 python -m planilhas_automatizadas corrigir-pendencia 1 --cliente C003
 python -m planilhas_automatizadas corrigir-pendencia 2 --valor "120,00"
+python -m planilhas_automatizadas descartar-pendencia 3 --motivo "documento fora do fluxo"
 ```
 
-Campos aceitos: `--cliente`, `--pedido`, `--data`, `--valor`, `--forma` e `--transacao`. Execute `exportar` depois da correção.
+Campos aceitos: `--cliente`, `--pedido`, `--data`, `--valor`, `--forma` e `--transacao`. O descarte encerra a pendência sem criar lançamento e preserva o arquivo original. Execute `exportar` depois da alteração.
 
 ## Formatos reconhecidos
 

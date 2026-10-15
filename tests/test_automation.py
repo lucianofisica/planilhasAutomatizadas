@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from openpyxl import load_workbook
 
+from planilhas_automatizadas.clients import import_clients, list_clients, save_client
 from planilhas_automatizadas.db import connect, init_db
 from planilhas_automatizadas.examples import copy_examples_to_input, generate_examples
 from planilhas_automatizadas.excel import ExcelExportError, export_excel
@@ -48,6 +49,33 @@ class AutomationTest(unittest.TestCase):
         layout_b = extract_pdf_file(self.input_dir / "02__comprovante.pdf")
         self.assertEqual(layout_a["transacao"], "TX-A001")
         self.assertEqual(layout_b["valor"], "R$ 245,90")
+
+    def test_clients_can_be_saved_and_imported_without_duplicates(self) -> None:
+        self.assertEqual(save_client(" c004 ", "  Diego   Alves ", self.db_path), "cadastrado")
+        self.assertEqual(save_client("C004", "Diego A. Alves", self.db_path), "atualizado")
+        csv_path = self.root / "clientes.csv"
+        csv_path.write_text(
+            "codigo,nome\nC004,Diego A. Alves\nC005,Elisa Ramos\n",
+            encoding="utf-8",
+        )
+        first = import_clients(csv_path, self.db_path)
+        second = import_clients(csv_path, self.db_path)
+        clients = {row["codigo"]: row["nome"] for row in list_clients(self.db_path)}
+        self.assertEqual(first, {"cadastrado": 1, "atualizado": 0, "inalterado": 1})
+        self.assertEqual(second, {"cadastrado": 0, "atualizado": 0, "inalterado": 2})
+        self.assertEqual(clients["C004"], "Diego A. Alves")
+        self.assertEqual(clients["C005"], "Elisa Ramos")
+
+    def test_client_import_rolls_back_on_invalid_row(self) -> None:
+        csv_path = self.root / "clientes-invalidos.csv"
+        csv_path.write_text(
+            "codigo,nome\nC010,Cliente Válido\nC011,Ana Souza\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "Linha 3"):
+            import_clients(csv_path, self.db_path)
+        codes = {row["codigo"] for row in list_clients(self.db_path)}
+        self.assertNotIn("C010", codes)
 
     def test_processing_records_expected_results_and_money_in_cents(self) -> None:
         summary = process_input(self.input_dir, self.originals_dir, self.db_path)

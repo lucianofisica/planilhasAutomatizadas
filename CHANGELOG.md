@@ -13,6 +13,7 @@ As mudanças relevantes deste projeto serão registradas aqui. O formato segue a
 ### Adicionado
 
 - Comando `descartar-pendencia` encerra casos fora do fluxo sem criar lançamento ou apagar o original.
+- Comandos para listar, salvar e importar clientes por CSV, sem exclusão implícita.
 
 ## [0.1.0] — 2026-10-11
 

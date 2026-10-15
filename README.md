@@ -93,6 +93,9 @@ python -m planilhas_automatizadas gerar-exemplos
 python -m planilhas_automatizadas processar
 python -m planilhas_automatizadas exportar
 python -m planilhas_automatizadas pendencias
+python -m planilhas_automatizadas clientes
+python -m planilhas_automatizadas salvar-cliente C004 "Nome do cliente"
+python -m planilhas_automatizadas importar-clientes caminho\clientes.csv
 python -m planilhas_automatizadas configurar-telegram
 python -m planilhas_automatizadas telegram
 python -m planilhas_automatizadas demo
@@ -108,6 +111,8 @@ python -m planilhas_automatizadas descartar-pendencia 3 --motivo "documento fora
 ```
 
 Campos aceitos: `--cliente`, `--pedido`, `--data`, `--valor`, `--forma` e `--transacao`. O descarte encerra a pendência sem criar lançamento e preserva o arquivo original. Execute `exportar` depois da alteração.
+
+O CSV de clientes deve conter as colunas `codigo,nome`. A importação cadastra e atualiza clientes, mas nunca exclui os que já existem.
 
 ## Formatos reconhecidos
 

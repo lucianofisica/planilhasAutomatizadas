@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
+from .clients import import_clients, list_clients, save_client
 from .db import init_db
 from .examples import copy_examples_to_input, generate_examples
 from .excel import ExcelExportError, export_excel
@@ -29,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("processar", help="Processa a pasta data/entrada.")
     commands.add_parser("exportar", help="Exporta o banco para Excel.")
     commands.add_parser("pendencias", help="Lista pendências abertas.")
+    commands.add_parser("clientes", help="Lista clientes cadastrados.")
     commands.add_parser("demo", help="Executa geração, processamento e exportação.")
     commands.add_parser(
         "configurar-telegram", help="Vincula um bot e um grupo do Telegram."
@@ -56,6 +59,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     discard.add_argument("id", type=int, help="ID mostrado pelo comando pendencias.")
     discard.add_argument("--motivo", help="Motivo registrado no histórico.")
+    client = commands.add_parser(
+        "salvar-cliente", help="Cadastra ou atualiza um cliente pelo código."
+    )
+    client.add_argument("codigo")
+    client.add_argument("nome")
+    client_import = commands.add_parser(
+        "importar-clientes", help="Cadastra ou atualiza clientes de um CSV."
+    )
+    client_import.add_argument("arquivo", type=Path)
     return parser
 
 
@@ -90,6 +102,30 @@ def main(argv: list[str] | None = None) -> int:
                 f"#{row['id']} | {row['origem']} | {row['motivo']} | "
                 f"dados: {json.dumps(data, ensure_ascii=False)}"
             )
+    elif args.command == "clientes":
+        rows = list_clients(DB_PATH)
+        if not rows:
+            print("Nenhum cliente cadastrado.")
+        for row in rows:
+            print(f"{row['codigo']} | {row['nome']}")
+    elif args.command == "salvar-cliente":
+        try:
+            result = save_client(args.codigo, args.nome, DB_PATH)
+        except ValueError as error:
+            print(error)
+            return 1
+        print(f"Cliente {args.codigo.strip().upper()} {result}.")
+    elif args.command == "importar-clientes":
+        try:
+            results = import_clients(args.arquivo, DB_PATH)
+        except (OSError, ValueError) as error:
+            print(error)
+            return 1
+        print(
+            f"Clientes cadastrados: {results['cadastrado']}; "
+            f"atualizados: {results['atualizado']}; "
+            f"inalterados: {results['inalterado']}."
+        )
     elif args.command == "corrigir-pendencia":
         corrections = {
             field: getattr(args, field)

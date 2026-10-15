@@ -36,9 +36,13 @@ class TelegramConfig:
     chat_title: str = ""
 
 
-def safe_pdf_name(value: str) -> str:
+def safe_filename(value: str, fallback: str = "arquivo") -> str:
     name = INVALID_FILENAME_CHARS.sub("_", Path(value).name).strip(" .")
-    stem = Path(name).stem[:160].strip(" .") or "comprovante"
+    return name[:180] or fallback
+
+
+def safe_pdf_name(value: str) -> str:
+    stem = Path(safe_filename(value, "comprovante")).stem[:160].strip(" .")
     return f"{stem}.pdf"
 
 
@@ -241,7 +245,7 @@ def handle_update(
         )
         return "ignorado"
     raw_filename = str(document.get("file_name", ""))
-    filename = safe_pdf_name(raw_filename)
+    display_filename = safe_filename(raw_filename)
     mime_type = str(document.get("mime_type", ""))
     file_unique_id = str(document.get("file_unique_id", "")) or None
     if not raw_filename.lower().endswith(".pdf") and mime_type != "application/pdf":
@@ -258,9 +262,13 @@ def handle_update(
         api_call_fn(
             config.bot_token,
             "sendMessage",
-            {"chat_id": chat_id, "text": f"{filename}: envie como documento PDF."},
+            {
+                "chat_id": chat_id,
+                "text": f"{display_filename}: envie como documento PDF.",
+            },
         )
         return "ignorado"
+    filename = safe_pdf_name(raw_filename)
     if int(document.get("file_size", 0)) > MAX_DOWNLOAD_BYTES:
         _record_update(
             config,
@@ -357,7 +365,50 @@ def poll_once(
         config.bot_token, "getUpdates", params, timeout=max(40, timeout + 10)
     )
     for update in updates:
-        handle_update(config, update, **handle_options)
+        try:
+            handle_update(config, update, **handle_options)
+        except TelegramError:
+            raise
+        except Exception as error:
+            message = update.get("message") if isinstance(update, dict) else None
+            message = message if isinstance(message, dict) else {}
+            chat = message.get("chat") if isinstance(message.get("chat"), dict) else {}
+            document = (
+                message.get("document")
+                if isinstance(message.get("document"), dict)
+                else {}
+            )
+            update_id = int(update["update_id"])
+            chat_id = int(chat.get("id", 0)) or None
+            message_id = int(message.get("message_id", 0)) or None
+            file_unique_id = str(document.get("file_unique_id", "")) or None
+            _record_update(
+                config,
+                update_id,
+                chat_id,
+                message_id,
+                file_unique_id,
+                "erro",
+                f"falha inesperada ({type(error).__name__})",
+                Path(handle_options.get("db_path", DB_PATH)),
+            )
+            print(f"Atualização {update_id} falhou ({type(error).__name__}); lote continuará.")
+            if chat_id == config.chat_id:
+                notifier = handle_options.get("api_call_fn", api_call)
+                try:
+                    notifier(
+                        config.bot_token,
+                        "sendMessage",
+                        {
+                            "chat_id": chat_id,
+                            "text": (
+                                f"{safe_filename(str(document.get('file_name', '')))}: "
+                                "falha inesperada; reenvie o arquivo."
+                            ),
+                        },
+                    )
+                except Exception:
+                    pass
     return len(updates)
 
 

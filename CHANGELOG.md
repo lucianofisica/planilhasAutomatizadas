@@ -10,6 +10,7 @@ As mudanças relevantes deste projeto serão registradas aqui. O formato segue a
 - Respostas de pendência mostram um motivo resumido.
 - A mensagem de vinculação informa corretamente que a legenda é opcional.
 - Correções, descartes e alterações de clientes regeneram o Excel automaticamente após salvar o SQLite.
+- Uma falha inesperada em um documento não interrompe os demais itens do lote.
 
 ### Adicionado
 

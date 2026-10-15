@@ -22,10 +22,12 @@ from planilhas_automatizadas.processing import (
     process_input,
 )
 from planilhas_automatizadas.telegram import (
+    MAX_DOWNLOAD_BYTES,
     TelegramConfig,
     configure,
     handle_update,
     load_config,
+    poll_once,
     save_config,
 )
 
@@ -418,6 +420,101 @@ class AutomationTest(unittest.TestCase):
             sent_messages[0],
             "cliente 03.pdf: pendência — cliente desconhecido ou ambíguo.",
         )
+
+    def test_telegram_rejects_non_pdf_and_oversized_file(self) -> None:
+        sent_messages: list[str] = []
+
+        def fake_api(_token, method, params=None, **_kwargs):
+            if method == "sendMessage":
+                sent_messages.append(params["text"])
+                return {"message_id": 1}
+            raise AssertionError(method)
+
+        config = TelegramConfig("segredo", 999, -100123, "Comprovantes")
+        base_message = {
+            "message_id": 50,
+            "chat": {"id": -100123, "type": "supergroup"},
+        }
+        non_pdf = {
+            "update_id": 600,
+            "message": {
+                **base_message,
+                "document": {
+                    "file_id": "texto",
+                    "file_unique_id": "texto-unico",
+                    "file_name": "anotacoes.txt",
+                    "mime_type": "text/plain",
+                    "file_size": 10,
+                },
+            },
+        }
+        oversized = {
+            "update_id": 601,
+            "message": {
+                **base_message,
+                "message_id": 51,
+                "document": {
+                    "file_id": "grande",
+                    "file_unique_id": "grande-unico",
+                    "file_name": "grande.pdf",
+                    "mime_type": "application/pdf",
+                    "file_size": MAX_DOWNLOAD_BYTES + 1,
+                },
+            },
+        }
+        first = handle_update(
+            config,
+            non_pdf,
+            db_path=self.db_path,
+            api_call_fn=fake_api,
+        )
+        second = handle_update(
+            config,
+            oversized,
+            db_path=self.db_path,
+            api_call_fn=fake_api,
+        )
+        self.assertEqual((first, second), ("ignorado", "ignorado"))
+        self.assertEqual(
+            sent_messages,
+            [
+                "anotacoes.txt: envie como documento PDF.",
+                "grande.pdf: PDF maior que 20 MB.",
+            ],
+        )
+
+    def test_poll_continues_after_unexpected_update_failure(self) -> None:
+        updates = [{"update_id": 700}, {"update_id": 701}]
+        handled: list[int] = []
+        notifications: list[str] = []
+
+        def fake_api(_token, method, params=None, **_kwargs):
+            if method == "getUpdates":
+                return updates
+            if method == "sendMessage":
+                notifications.append(params["text"])
+                return {"message_id": 1}
+            raise AssertionError(method)
+
+        def fake_handle(_config, update, **_kwargs):
+            handled.append(update["update_id"])
+            if update["update_id"] == 700:
+                raise ValueError("conteúdo inválido")
+            return "ignorado"
+
+        config = TelegramConfig("segredo", 999, -100123, "Comprovantes")
+        with patch("planilhas_automatizadas.telegram.api_call", side_effect=fake_api), patch(
+            "planilhas_automatizadas.telegram.handle_update", side_effect=fake_handle
+        ):
+            count = poll_once(config, timeout=1, db_path=self.db_path)
+        with connect(self.db_path) as connection:
+            status = connection.execute(
+                "SELECT status FROM telegram_updates WHERE update_id = 700"
+            ).fetchone()[0]
+        self.assertEqual(count, 2)
+        self.assertEqual(handled, [700, 701])
+        self.assertEqual(status, "erro")
+        self.assertEqual(notifications, [])
 
     def test_telegram_configuration_round_trip(self) -> None:
         path = self.root / "config.local.toml"

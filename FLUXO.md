@@ -13,7 +13,7 @@ O programa não associa documentos pela data, pela ordem de chegada ou pela prox
 
 ## Entrada pelo Telegram
 
-O usuário envia o comprovante como documento PDF e coloca os dados na legenda da mesma mensagem. O bot cria o identificador usando o grupo e a mensagem do Telegram, salva o PDF e a legenda em `data/entrada` e chama o mesmo processamento local.
+O usuário envia o comprovante como documento PDF. A legenda da mesma mensagem é opcional e pode complementar os campos. O bot cria o identificador usando o grupo e a mensagem do Telegram, salva o PDF e a eventual legenda em `data/entrada` e chama o mesmo processamento local.
 
 O grupo é vinculado por um administrador com `/vincular`. Mensagens de outros grupos, mensagens sem PDF e atualizações repetidas são ignoradas e registradas. O token nunca deve entrar no Git.
 
@@ -48,6 +48,7 @@ quando o Telegram estiver ativo:
     executar o fluxo local acima
     registrar o update_id para não repetir o processamento
     responder no grupo com lançamento, pendência ou duplicação
+    se um documento falhar inesperadamente, registrar o erro e continuar o lote
 ```
 
 O Excel é uma saída do banco. Alterações manuais na planilha não voltam para o SQLite.

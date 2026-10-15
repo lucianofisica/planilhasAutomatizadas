@@ -4,6 +4,8 @@ As mudanças relevantes deste projeto serão registradas aqui. O formato segue a
 
 ## [Não publicado]
 
+## [0.2.0] — 2026-10-15
+
 ### Alterado
 
 - O bot preserva o nome original do PDF e o inclui nas respostas.
@@ -17,6 +19,11 @@ As mudanças relevantes deste projeto serão registradas aqui. O formato segue a
 - Comando `descartar-pendencia` encerra casos fora do fluxo sem criar lançamento ou apagar o original.
 - Comandos para listar, salvar e importar clientes por CSV, sem exclusão implícita.
 - Comando `status` resume banco, planilha e Telegram sem exibir o token.
+
+### Verificação
+
+- Vinte e um testes automatizados aprovados.
+- Recebimento e respostas validados manualmente em grupo privado do Telegram.
 
 ## [0.1.0] — 2026-10-11
 
@@ -43,5 +50,3 @@ As mudanças relevantes deste projeto serão registradas aqui. O formato segue a
 
 - Doze testes automatizados aprovados.
 - Integração real com o Telegram ainda requer validação com token e grupo do operador.
-
-> Atualize os links de comparação e release depois de criar o repositório remoto.

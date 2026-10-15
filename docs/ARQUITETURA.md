@@ -18,6 +18,7 @@ O bot não contém uma segunda implementação das regras. Ele baixa o documento
 - `cli.py`: comandos locais e inicialização do bot.
 - `telegram.py`: comunicação com a API, autorização do grupo e tradução de mensagens em comandos.
 - `processing.py`: orquestra extração, validação, deduplicação, lançamento e pendências.
+- `clients.py`: cadastra clientes individualmente ou por CSV sem exclusão implícita.
 - `extract.py`: lê o texto do PDF e identifica campos candidatos.
 - `db.py`: esquema, consultas e transações SQLite.
 - `excel.py`: cria a projeção `.xlsx` de forma atômica.
@@ -30,7 +31,7 @@ O SQLite guarda clientes, documentos, lançamentos, pendências, histórico e at
 
 ## Fluxo de processamento
 
-1. O arquivo recebido é validado e salvo com nome seguro.
+1. O arquivo recebido é validado, salvo com nome seguro e mantém o nome original no banco.
 2. O conteúdo recebe um hash SHA-256.
 3. Documento repetido é reconhecido antes de um novo lançamento.
 4. O extrator produz candidatos a campos.
@@ -38,6 +39,7 @@ O SQLite guarda clientes, documentos, lançamentos, pendências, histórico e at
 6. Ambiguidade ou conflito cria uma pendência.
 7. Um caso válido cria o lançamento em centavos e registra o histórico.
 8. A exportação lê o estado confirmado do banco e substitui o Excel somente após gravar o arquivo temporário com sucesso.
+9. Correções, descartes e alterações de clientes regeneram a projeção Excel depois que a transação SQLite é concluída.
 
 ## Idempotência
 
@@ -61,6 +63,7 @@ Essas barreiras são complementares; nenhuma delas deve ser removida apenas porq
 - Falha após a gravação: as chaves de idempotência impedem um lançamento duplicado.
 - Falha no Excel: o banco permanece íntegro e a exportação pode ser repetida.
 - Campo incerto: a pendência preserva o caso para decisão humana.
+- Falha inesperada em um documento do Telegram: o erro é registrado e os demais itens do lote continuam; falhas de rede permanecem sujeitas a nova tentativa.
 
 ## Decisões arquiteturais atuais
 

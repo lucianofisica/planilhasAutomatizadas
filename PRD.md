@@ -2,7 +2,7 @@
 
 ## Estado do produto
 
-- Versão inicial: `0.1.0`
+- Versão atual: `0.2.0`
 - Estado: MVP funcional, aguardando validação com comprovantes e planilhas reais
 - Interface principal: bot do Telegram em grupo privado
 - Alternativa operacional: processamento local por linha de comando
@@ -34,10 +34,10 @@ Receber um comprovante, identificar os dados principais, registrar o evento de f
 ### Telegram
 
 1. O administrador inicia o bot e vincula um grupo privado.
-2. Um usuário envia o PDF com o código ou nome exato do cliente na legenda.
+2. Um usuário envia o PDF; a legenda é opcional e pode complementar os dados.
 3. O bot baixa o arquivo, preserva o original e executa o processamento.
 4. O bot informa se houve lançamento, duplicidade, pendência ou erro.
-5. A planilha é atualizada automaticamente; pendências e correções são administradas pela linha de comando.
+5. A planilha é atualizada automaticamente; pendências, correções, descartes e clientes são administrados pela linha de comando.
 
 ### Processamento local
 
@@ -60,6 +60,7 @@ Receber um comprovante, identificar os dados principais, registrar o evento de f
 
 - PDFs com texto selecionável.
 - Estrutura de clientes no banco e carga de dados fictícios para demonstração.
+- Cadastro e atualização de clientes por CLI ou CSV.
 - Persistência local em SQLite.
 - Exportação para `.xlsx`.
 - Bot do Telegram por long polling.
@@ -88,7 +89,6 @@ Receber um comprovante, identificar os dados principais, registrar o evento de f
 ## Decisões que exigem validação real
 
 - Formatos de comprovante mais frequentes.
-- Forma mais simples de cadastrar e atualizar clientes reais, provavelmente CSV ou CLI.
 - Colunas e aparência da planilha usada pela equipe.
 - Campos mínimos realmente necessários para lançamento.
 - Volume diário e necessidade de OCR ou execução como serviço.

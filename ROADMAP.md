@@ -14,19 +14,30 @@ O roadmap registra direção e critérios de avanço. Datas só serão adicionad
 - [x] Exemplos fictícios e testes automatizados.
 - [x] Proteção de segredos e dados locais no Git.
 
-## 1. Validação operacional — próxima
+## 1. Preparação operacional — concluída na 0.2.0
 
-- [ ] Validar a extração com amostras reais devidamente anonimizadas.
-- [ ] Adaptar colunas e formato da exportação à planilha usada pela equipe.
-- [ ] Criar um fluxo simples para cadastrar e atualizar clientes reais.
-- [ ] Documentar as convenções reais para cliente e legenda.
-- [ ] Medir volume, tipos de erro e quantidade de pendências.
-- [ ] Fazer um teste assistido do bot em grupo privado.
+- [x] Identificar o arquivo e resumir a causa nas respostas do bot.
+- [x] Permitir correção e descarte auditável de pendências.
+- [x] Cadastrar e atualizar clientes por CLI ou CSV, sem exclusão implícita.
+- [x] Regenerar o Excel automaticamente depois de alterações no SQLite.
+- [x] Exibir diagnóstico da instalação sem revelar o token.
+- [x] Manter o restante do lote quando um documento falhar.
+- [x] Validar o bot em um grupo privado com arquivos de teste.
+
+## 2. Adaptação ao fluxo real — aguardando insumos
+
+- [ ] Levantar com a operadora os campos obrigatórios, convenções e decisões de revisão.
+- [ ] Mapear as colunas e o formato da planilha real usando uma cópia anonimizada.
+- [ ] Validar e adaptar extratores com amostras reais anonimizadas.
+- [ ] Executar um piloto assistido e medir volume, erros e pendências.
+- [ ] Avaliar OCR apenas com base na proporção de documentos sem texto selecionável.
 - [ ] Definir a licença do repositório antes de torná-lo público.
+
+**Insumos para começar:** planilha-modelo anonimizada, amostras representativas sem dados pessoais e respostas sobre os campos obrigatórios e o fluxo de conferência.
 
 **Critério de saída:** uma semana de uso assistido, sem perda nem duplicação de lançamento, com os casos incertos direcionados a pendências.
 
-## 2. Robustez operacional — depois da validação
+## 3. Robustez operacional — depois da validação
 
 - [ ] Definir inicialização automática no ambiente onde o bot ficará ligado.
 - [ ] Adicionar política simples de backup e retenção baseada no volume observado.
@@ -35,7 +46,7 @@ O roadmap registra direção e critérios de avanço. Datas só serão adicionad
 
 **Critério de entrada:** fluxo real estabilizado e computador de execução definido.
 
-## 3. Extração avançada — condicional
+## 4. Extração avançada — condicional
 
 - [ ] Avaliar OCR apenas se PDFs digitalizados representarem volume relevante.
 - [ ] Adicionar novos layouts de comprovante conforme amostras reais.
@@ -43,7 +54,7 @@ O roadmap registra direção e critérios de avanço. Datas só serão adicionad
 
 **Critério de entrada:** métricas demonstrando que a extração atual é insuficiente.
 
-## 4. Outras integrações — não planejada para o MVP
+## 5. Outras integrações — não planejada para o MVP
 
 - [ ] Reavaliar WhatsApp somente com justificativa de negócio e orçamento para API oficial.
 - [ ] Considerar painel web ou múltiplos grupos somente se houver mais de uma equipe operando a instalação.

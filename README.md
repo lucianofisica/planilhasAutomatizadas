@@ -70,7 +70,7 @@ python -m planilhas_automatizadas telegram --uma-vez
 
 ## Como enviar um comprovante
 
-Envie um único documento PDF ao grupo vinculado e coloque os dados na legenda da mesma mensagem:
+Envie cada comprovante como documento PDF ao grupo vinculado. A legenda é opcional: o bot primeiro tenta obter os dados do próprio PDF e usa a legenda da mesma mensagem para complementar ou conferir os campos. Se quiser informar os dados manualmente, use:
 
 ```text
 Cliente: C001
@@ -81,7 +81,9 @@ Forma de pagamento: PIX
 ID da transação: TX-1234
 ```
 
-O código do cliente, a data, o valor e a forma de pagamento são obrigatórios. O PDF também pode fornecer esses campos, desde que siga um layout reconhecido. Textos enviados separadamente do PDF não são associados por suposição.
+O código do cliente, a data, o valor e a forma de pagamento são obrigatórios para criar um lançamento. Se o PDF e a legenda não fornecerem esses campos com segurança, o documento vira pendência. Textos enviados separadamente do PDF não são associados por suposição.
+
+É possível enviar vários PDFs; o Telegram entrega cada documento como uma atualização e o bot processa um por vez. Uma falha inesperada em um deles fica registrada e não interrompe os seguintes. As respostas incluem o nome original do arquivo e, nas pendências, um resumo do motivo.
 
 O bot aceita novos PDFs de até 20 MB. Ele não recupera o histórico completo do grupo. Fotos, PDFs somente imagem e documentos ilegíveis viram pendência porque OCR ainda não está implementado.
 
@@ -113,7 +115,7 @@ python -m planilhas_automatizadas descartar-pendencia 3 --motivo "documento fora
 
 Campos aceitos: `--cliente`, `--pedido`, `--data`, `--valor`, `--forma` e `--transacao`. O descarte encerra a pendência sem criar lançamento e preserva o arquivo original. Correções, descartes e alterações de clientes atualizam o Excel automaticamente.
 
-O CSV de clientes deve conter as colunas `codigo,nome`. A importação cadastra e atualiza clientes, mas nunca exclui os que já existem.
+O CSV de clientes deve conter as colunas `codigo,nome`. A importação cadastra e atualiza clientes, mas nunca exclui os que já existem. Use `examples\clientes_exemplo.csv` como modelo.
 
 Se a planilha estiver aberta, a alteração continuará salva no SQLite e o comando pedirá que o arquivo seja fechado para uma nova exportação.
 
@@ -160,6 +162,7 @@ Antes do `git commit`, confira que `config.local.toml`, `data\entrada`, `data\or
 ```text
 planilhas_automatizadas/
   cli.py          comandos do terminal
+  clients.py      cadastro e importação de clientes
   db.py           esquema e conexão SQLite
   examples.py     dados fictícios
   extract.py      leitura e normalização

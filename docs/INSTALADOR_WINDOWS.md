@@ -1,8 +1,10 @@
-# Plano do instalador para Windows
+# Plano da tela e do instalador para Windows
 
 ## Decisão atual
 
-O instalador ainda não deve ser distribuído. O programa funciona, mas a instalação para uma pessoa leiga precisa primeiro separar os dados do aplicativo, oferecer atalhos claros e ter um processo seguro de atualização. Um executável sem essas garantias poderia perder configuração em uma atualização ou tentar gravar banco e comprovantes em uma pasta protegida do Windows.
+O instalador será implementado junto com a primeira interface gráfica, depois que o fluxo real da planilha estiver validado. Não haverá um instalador provisório baseado apenas em janelas de terminal. Isso evita empacotar uma experiência que seria substituída logo depois e permite testar instalação, tela e atualização como um único produto.
+
+Antes dessa entrega, o programa precisa separar os dados do aplicativo e ter um processo seguro de atualização. Um executável sem essas garantias poderia perder configuração em uma atualização ou tentar gravar banco e comprovantes em uma pasta protegida do Windows.
 
 A primeira distribuição será um instalador por usuário, sem exigir permissão de administrador. O aplicativo ficará em `%LOCALAPPDATA%\Programs\PlanilhasAutomatizadas` e os dados persistentes em `%LOCALAPPDATA%\PlanilhasAutomatizadas`. Atualizar ou desinstalar o programa não apagará banco, configuração nem comprovantes.
 
@@ -10,10 +12,10 @@ A primeira distribuição será um instalador por usuário, sem exigir permissã
 
 1. O cliente baixa `PlanilhasAutomatizadas-Setup-X.Y.Z.exe` de uma release oficial do GitHub.
 2. Dá dois cliques, aceita os termos e conclui a instalação.
-3. Usa os atalhos do menu Iniciar para configurar o Telegram, iniciar a automação, consultar o estado e verificar atualizações.
+3. Usa uma única tela para configurar o Telegram, iniciar a automação, consultar o estado e verificar atualizações.
 4. Uma versão nova é instalada por cima da anterior e reaproveita os dados existentes.
 
-Enquanto não houver uma interface gráfica, os atalhos abrirão janelas de terminal com instruções em português. O bot continuará precisando ficar em execução para receber mensagens.
+Até a interface ficar pronta, a linha de comando continuará sendo usada apenas no desenvolvimento e nos testes assistidos. O bot continuará precisando ficar em execução para receber mensagens.
 
 ## Tasks, na ordem
 
@@ -27,10 +29,10 @@ Enquanto não houver uma interface gráfica, os atalhos abrirão janelas de term
 
 **Aceite:** executar o aplicativo em uma pasta somente leitura continua criando e lendo os dados no perfil do usuário.
 
-### WIN-002 — criar a experiência de primeiro uso
+### WIN-002 — criar a tela e a experiência de primeiro uso
 
-- Adicionar um iniciador simples em português para quem abrir o programa sem argumentos.
-- Oferecer as ações: configurar Telegram, iniciar bot, mostrar estado, abrir a pasta da planilha e sair.
+- Criar uma interface simples em português com `tkinter`.
+- Oferecer as ações: configurar Telegram, iniciar ou parar o bot, mostrar estado, administrar clientes e pendências, abrir a planilha e sair.
 - Mostrar erros acionáveis sem exibir o token.
 - Reutilizar os comandos existentes; não duplicar regras de negócio.
 
@@ -49,7 +51,7 @@ Enquanto não houver uma interface gráfica, os atalhos abrirão janelas de term
 
 - Usar Inno Setup com identificador permanente do aplicativo.
 - Instalar por usuário, sem privilégios administrativos.
-- Criar atalhos para iniciar, configurar, consultar estado e desinstalar.
+- Criar atalhos para abrir a tela principal e desinstalar.
 - Não remover dados do usuário na desinstalação automática.
 - Exibir claramente a versão instalada.
 
@@ -67,7 +69,7 @@ Enquanto não houver uma interface gráfica, os atalhos abrirão janelas de term
 
 ### WIN-006 — atualização simples e segura
 
-- Adicionar a ação **Verificar atualizações** ao iniciador.
+- Adicionar a ação **Verificar atualizações** à tela principal.
 - Consultar apenas as releases oficiais do repositório, com limite de tempo de rede.
 - Informar a versão disponível e abrir a página oficial para baixar o novo instalador.
 - O novo instalador atualiza os binários e preserva os dados.
@@ -89,9 +91,9 @@ Enquanto não houver uma interface gráfica, os atalhos abrirão janelas de term
 
 Um instalador não assinado pode exibir um alerta do SmartScreen. Para clientes externos, a publicação estável deve usar um certificado de assinatura de código. Atualização totalmente silenciosa só será considerada depois da assinatura e da validação do mecanismo de release. Até lá, o fluxo seguro é verificar com um clique e executar o instalador oficial.
 
-## Tela futura
+## Tela incluída no primeiro instalador
 
-A interface será planejada depois que o fluxo real da planilha estiver estabilizado. A primeira opção será `tkinter`, incluído no Python, para evitar uma nova plataforma e dependências de frontend.
+A interface será detalhada depois que o fluxo real da planilha estiver estabilizado e será entregue junto com o primeiro instalador. A primeira opção será `tkinter`, incluído no Python, para evitar uma nova plataforma e dependências de frontend.
 
 Tela inicial planejada:
 

@@ -24,19 +24,7 @@ O roadmap registra direção e critérios de avanço. Datas só serão adicionad
 - [x] Manter o restante do lote quando um documento falhar.
 - [x] Validar o bot em um grupo privado com arquivos de teste.
 
-## 2. Distribuição para Windows — planejada
-
-- [ ] Separar os dados persistentes da pasta de instalação.
-- [ ] Criar uma experiência de primeiro uso sem comandos manuais.
-- [ ] Empacotar o aplicativo e suas dependências.
-- [ ] Criar instalador por usuário e atalhos no menu Iniciar.
-- [ ] Automatizar releases e checksums no GitHub.
-- [ ] Oferecer verificação de atualização por um clique.
-- [ ] Validar instalação e atualização em um Windows limpo.
-
-O plano completo e os critérios de aceite estão em `docs/INSTALADOR_WINDOWS.md`.
-
-## 3. Adaptação ao fluxo real — aguardando insumos
+## 2. Adaptação ao fluxo real — aguardando insumos
 
 - [ ] Levantar com a operadora os campos obrigatórios, convenções e decisões de revisão.
 - [ ] Mapear as colunas e o formato da planilha real usando uma cópia anonimizada.
@@ -48,6 +36,20 @@ O plano completo e os critérios de aceite estão em `docs/INSTALADOR_WINDOWS.md
 **Insumos para começar:** planilha-modelo anonimizada, amostras representativas sem dados pessoais e respostas sobre os campos obrigatórios e o fluxo de conferência.
 
 **Critério de saída:** uma semana de uso assistido, sem perda nem duplicação de lançamento, com os casos incertos direcionados a pendências.
+
+## 3. Tela e distribuição para Windows — depois da validação real
+
+- [ ] Separar os dados persistentes da pasta de instalação.
+- [ ] Criar a tela principal e a experiência de primeiro uso.
+- [ ] Empacotar a tela, o processamento e suas dependências.
+- [ ] Criar instalador por usuário e atalho no menu Iniciar.
+- [ ] Automatizar releases e checksums no GitHub.
+- [ ] Oferecer verificação de atualização pela tela.
+- [ ] Validar instalação e atualização em um Windows limpo.
+
+O instalador não será criado antes da tela. O plano completo e os critérios de aceite estão em `docs/INSTALADOR_WINDOWS.md`.
+
+**Critério de entrada:** fluxo real da planilha estabilizado e ações da interface confirmadas com a operadora.
 
 ## 4. Robustez operacional — depois da validação
 

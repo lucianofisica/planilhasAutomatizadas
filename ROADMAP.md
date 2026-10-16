@@ -24,7 +24,19 @@ O roadmap registra direção e critérios de avanço. Datas só serão adicionad
 - [x] Manter o restante do lote quando um documento falhar.
 - [x] Validar o bot em um grupo privado com arquivos de teste.
 
-## 2. Adaptação ao fluxo real — aguardando insumos
+## 2. Distribuição para Windows — planejada
+
+- [ ] Separar os dados persistentes da pasta de instalação.
+- [ ] Criar uma experiência de primeiro uso sem comandos manuais.
+- [ ] Empacotar o aplicativo e suas dependências.
+- [ ] Criar instalador por usuário e atalhos no menu Iniciar.
+- [ ] Automatizar releases e checksums no GitHub.
+- [ ] Oferecer verificação de atualização por um clique.
+- [ ] Validar instalação e atualização em um Windows limpo.
+
+O plano completo e os critérios de aceite estão em `docs/INSTALADOR_WINDOWS.md`.
+
+## 3. Adaptação ao fluxo real — aguardando insumos
 
 - [ ] Levantar com a operadora os campos obrigatórios, convenções e decisões de revisão.
 - [ ] Mapear as colunas e o formato da planilha real usando uma cópia anonimizada.
@@ -37,7 +49,7 @@ O roadmap registra direção e critérios de avanço. Datas só serão adicionad
 
 **Critério de saída:** uma semana de uso assistido, sem perda nem duplicação de lançamento, com os casos incertos direcionados a pendências.
 
-## 3. Robustez operacional — depois da validação
+## 4. Robustez operacional — depois da validação
 
 - [ ] Definir inicialização automática no ambiente onde o bot ficará ligado.
 - [ ] Adicionar política simples de backup e retenção baseada no volume observado.
@@ -46,7 +58,7 @@ O roadmap registra direção e critérios de avanço. Datas só serão adicionad
 
 **Critério de entrada:** fluxo real estabilizado e computador de execução definido.
 
-## 4. Extração avançada — condicional
+## 5. Extração avançada — condicional
 
 - [ ] Avaliar OCR apenas se PDFs digitalizados representarem volume relevante.
 - [ ] Adicionar novos layouts de comprovante conforme amostras reais.
@@ -54,7 +66,7 @@ O roadmap registra direção e critérios de avanço. Datas só serão adicionad
 
 **Critério de entrada:** métricas demonstrando que a extração atual é insuficiente.
 
-## 5. Outras integrações — não planejada para o MVP
+## 6. Outras integrações — não planejada para o MVP
 
 - [ ] Reavaliar WhatsApp somente com justificativa de negócio e orçamento para API oficial.
 - [ ] Considerar painel web ou múltiplos grupos somente se houver mais de uma equipe operando a instalação.

@@ -182,6 +182,7 @@ tests/             testes automatizados
 - [CONTRIBUTING.md](CONTRIBUTING.md): preparação, testes e envio de contribuições.
 - [docs/ARQUITETURA.md](docs/ARQUITETURA.md): fluxo técnico, persistência e recuperação.
 - [docs/RUNBOOK.md](docs/RUNBOOK.md): operação, backup e resposta a falhas.
+- [docs/INSTALADOR_WINDOWS.md](docs/INSTALADOR_WINDOWS.md): plano para instalador, atualizações e futura interface.
 - [FLUXO.md](FLUXO.md): pseudocódigo dos fluxos local e Telegram.
 
 ## Limitações atuais

@@ -2,6 +2,8 @@
 
 Automação local para receber comprovantes pelo Telegram ou por uma pasta, validar os dados, registrar lançamentos e pendências no SQLite e exportar uma planilha Excel.
 
+Versão atual do projeto: `0.2.0`.
+
 O comprovante recebido começa como **“comprovante recebido — aguardando conferência”**. O programa não confirma pagamentos automaticamente.
 
 ## Instalação no Windows
